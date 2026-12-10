@@ -1,0 +1,1 @@
+"""Versioned attribution prompt resources."""

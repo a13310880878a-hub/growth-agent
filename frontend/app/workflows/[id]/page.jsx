@@ -1,0 +1,35 @@
+"use client";
+
+import Link from "next/link";
+import { useParams } from "next/navigation";
+import { useQuery } from "@tanstack/react-query";
+import { ArrowLeft, ArrowUpRight, Check, Circle, Clock3, FileText, Pause, Play, ShieldCheck } from "lucide-react";
+import { DataSource } from "../../../components/data-source";
+import { Badge, Card, CardHeader, PageTitle } from "../../../components/ui";
+import { getWorkflow } from "../../../lib/api";
+
+const nodes = ["material_generate", "hitl_creative_review", "ab_test_plan", "data_collect", "hitl_budget_adjust", "creator_review", "settlement", "report"];
+const label = { material_generate: "素材生成", hitl_creative_review: "素材人工审核", ab_test_plan: "A/B 测试排期", data_collect: "数据回收与归因", hitl_budget_adjust: "预算调整确认", creator_review: "达人审核", settlement: "结算清单", report: "周报汇总" };
+const done = (status) => ["completed", "approve", "approved"].includes(status);
+
+export default function WorkflowDetailPage() {
+  const { id } = useParams();
+  const query = useQuery({ queryKey: ["workflow", id], queryFn: () => getWorkflow(String(id)), enabled: Boolean(id) });
+  const workflow = query.data?.data;
+  const statuses = workflow?.state?.node_status || {};
+  const artifact = workflow?.state?.artifacts || {};
+  const brief = workflow?.state?.task_context?.brief;
+  const variants = artifact.material_generate?.variants || [];
+  return <>
+    <Link href="/workflows" className="mb-5 inline-flex items-center gap-2 text-xs font-medium text-muted hover:text-ink"><ArrowLeft size={14} />返回工作流</Link>
+    <PageTitle eyebrow="Workflow run" title="Material growth loop" description={`${id} · Tenant ${workflow?.tenant_id ?? "—"}`} action={<DataSource source={query.data?.source || "mock"} />} />
+    <div className="grid gap-4 xl:grid-cols-[1.3fr_.7fr]">
+      <Card><CardHeader title="节点时间线" description="节点状态和执行情况" action={<Badge tone={workflow?.status === "waiting_for_human" ? "amber" : "green"}>{workflow?.status || "读取中"}</Badge>} /><div className="px-5 pb-5 pt-4 md:px-6">{nodes.map((node, index) => { const state = statuses[node] || (workflow?.current_node === node ? "running" : "pending"); const finished = done(state); const waiting = state === "waiting_for_human" || workflow?.current_node === node && workflow?.status === "waiting_for_human"; const isCurrent = workflow?.current_node === node; return <div key={node} className="relative flex gap-4 pb-5 last:pb-0"><div className="relative flex w-7 shrink-0 justify-center">{index < nodes.length - 1 && <span className={`absolute top-6 h-full w-px ${finished ? "bg-brand/40" : "bg-line"}`} />}{finished ? <span className="z-10 grid h-6 w-6 place-items-center rounded-full bg-brand text-white"><Check size={13} /></span> : waiting ? <span className="z-10 grid h-6 w-6 place-items-center rounded-full bg-amber-soft text-amber-text"><Pause size={12} /></span> : <span className={`z-10 grid h-6 w-6 place-items-center rounded-full ${isCurrent ? "bg-blue-50 text-blue-600" : "bg-[#f1f4f2] text-[#a2ada8]"}`}><Circle size={12} /></span>}</div><div className="flex min-w-0 flex-1 items-start justify-between gap-4"><div><p className={`text-xs font-semibold ${isCurrent ? "text-brand-dark" : ""}`}>{label[node]}</p><p className="mt-1 text-[10px] text-muted">{node}</p></div><span className="text-[10px] text-muted">{workflow?.state?.node_metrics?.[node]?.duration_ms ? `${workflow.state.node_metrics[node].duration_ms.toFixed(0)} ms` : waiting ? "等待审核" : state === "pending" ? "排队中" : "—"}</span></div></div>; })}</div></Card>
+      <div className="space-y-4"><Card><CardHeader title="运行概览" /><div className="grid grid-cols-2 gap-3 px-5 pb-5 pt-4"><div className="rounded-xl bg-canvas p-3"><p className="text-[10px] text-muted">Run status</p><p className="mt-1 text-xs font-semibold">{workflow?.status || "—"}</p></div><div className="rounded-xl bg-canvas p-3"><p className="text-[10px] text-muted">Current node</p><p className="mt-1 text-xs font-semibold">{label[workflow?.current_node] || workflow?.current_node || "—"}</p></div><div className="rounded-xl bg-canvas p-3"><p className="text-[10px] text-muted">Token usage</p><p className="mt-1 text-xs font-semibold">{Object.values(workflow?.state?.node_metrics || {}).reduce((sum, metric) => sum + (metric.token_count || 0), 0).toLocaleString()}</p></div><div className="rounded-xl bg-canvas p-3"><p className="text-[10px] text-muted">Tenant</p><p className="mt-1 text-xs font-semibold">#{workflow?.tenant_id || "—"}</p></div></div></Card>
+        {workflow?.status === "waiting_for_human" && <Card className="border-amber-200"><div className="p-5"><div className="flex items-start gap-3"><span className="grid h-9 w-9 place-items-center rounded-xl bg-amber-soft text-amber-text"><ShieldCheck size={17} /></span><div><p className="text-sm font-semibold">需要人工审核</p><p className="mt-1 text-xs leading-5 text-muted">检查素材输出、给出结论和修改意见。</p></div></div><Link href={`/workflows/${id}/review`} className="mt-4 flex items-center justify-center gap-2 rounded-xl bg-brand px-3 py-2.5 text-xs font-semibold text-white">打开审核页 <ArrowUpRight size={14} /></Link></div></Card>}
+      </div>
+    </div>
+    {brief && <Card className="mt-4"><CardHeader title="确认后的 Brief" description="本次工作流使用的客户输入与 AI 建议" /><div className="grid gap-3 px-5 pb-5 pt-4 text-xs md:grid-cols-2"><div><span className="text-muted">产品 / 目标</span><p className="mt-1 font-medium">{brief.product_name} · {brief.campaign_goal}</p></div><div><span className="text-muted">市场 / 语言 / 平台</span><p className="mt-1 font-medium">{brief.market} · {brief.language} · {(brief.platforms || []).join("、")}</p></div><div><span className="text-muted">目标受众</span><p className="mt-1 font-medium">{brief.target_audience}</p></div><div><span className="text-muted">合作时间</span><p className="mt-1 font-medium">{brief.timeline}</p></div><div><span className="text-muted">达人合作预算</span><p className="mt-1 font-medium">{brief.creator_collaboration_budget}</p></div><div><span className="text-muted">广告投放预算</span><p className="mt-1 font-medium">{brief.ad_spend_budget}</p></div><div className="md:col-span-2"><span className="text-muted">已确认卖点</span><p className="mt-1 font-medium">{(brief.confirmed_selling_points || []).join("、")}</p></div>{brief.ai_suggestions?.content_directions?.length > 0 && <div className="md:col-span-2"><span className="text-muted">内容方向建议</span><ul className="mt-1 list-inside list-disc">{brief.ai_suggestions.content_directions.map((item, index) => <li key={index}>{item}</li>)}</ul></div>}</div></Card>}
+    {variants.length > 0 && <Card className="mt-4"><CardHeader title="素材产出" description={`${variants.length} 个候选变体`} /><div className="grid gap-3 px-5 pb-5 pt-4 md:grid-cols-3 md:px-6">{variants.map((variant, index) => <div key={variant.creative_id || index} className="rounded-xl border border-line p-4"><div className="mb-3 flex items-center justify-between"><Badge tone="gray">Variant 0{index + 1}</Badge><FileText size={14} className="text-muted" /></div><p className="text-sm font-semibold">{variant.hook || variant.copy}</p><p className="mt-2 text-xs leading-5 text-muted">{variant.script}</p></div>)}</div></Card>}
+  </>;
+}

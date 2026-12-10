@@ -1,0 +1,8 @@
+material_decay:
+  consecutive_decline_days: 3
+  minimum_total_decline_ratio: 0.15
+cpi_anomaly:
+  target_multiplier: 1.20
+budget_mismatch:
+  underutilization_ratio: 0.70
+  overrun_ratio: 1.05

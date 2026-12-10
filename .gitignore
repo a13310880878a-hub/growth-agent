@@ -1,0 +1,28 @@
+# Local secrets and environment files
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Node / Next.js
+node_modules/
+.next/
+out/
+
+# Editors and operating systems
+.DS_Store
+.idea/
+.vscode/
+
+# Local evaluation output (keep the directory marker)
+backend/eval_reports/*
+!backend/eval_reports/.gitkeep
